@@ -1,0 +1,32 @@
+name: Linux mount checks
+on:
+  push:
+    branches: [test-rc-mount-fs-lock]
+permissions:
+  contents: read
+jobs:
+  linux:
+    if: github.repository == 'rajvveer/rclone'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      RCLONE_CONFIG: /notfound
+      BUILD_SOURCEBRANCHNAME: fix-rc-mount-fs-lock
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 597baca210a1e2b0e89cdce29a545b3b768efa4c
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Check source and build
+        run: |
+          test "$(git rev-parse HEAD)" = "597baca210a1e2b0e89cdce29a545b3b768efa4c"
+          go build -o "$RUNNER_TEMP/rclone" .
+      - name: Run the project quicktest
+        run: make quicktest
+      - name: Check concurrent calls with the race detector
+        run: go test -race -count=10 -run '^TestMountRcListWhileOpeningRemote$' ./cmd/mountlib
